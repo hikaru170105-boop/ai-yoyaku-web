@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>自社LP（ポップアップチャット実装テスト）</title>
+    <style>
+        /* ==========================================
+           1. LP全体のダミーデザイン（Webサイト本体）
+           ========================================== */
+        body { font-family: sans-serif; background-color: #f9f9fa; margin: 0; padding: 0; }
+        .lp-content { max-width: 800px; margin: 0 auto; padding: 50px 20px; text-align: center; color: #333; }
+        .lp-content h1 { font-size: 2.5em; color: #4CAF50; margin-bottom: 10px; }
+        .lp-content p { font-size: 1.2em; line-height: 1.8; color: #555; }
+        .dummy-box { background: #fff; padding: 40px; margin-top: 30px; border-radius: 10px; box-shadow: 0 4px 10px rgba(0,0,0,0.05); height: 800px; }
+
+        /* ==========================================
+           2. ★新規★ ポップアップチャット起動ボタン
+           ========================================== */
+        #chat-toggle-btn {
+            position: fixed;
+            bottom: 30px;
+            right: 30px;
+            width: 65px;
+            height: 65px;
+            background-color: #4CAF50;
+            color: white;
+            border: none;
+            border-radius: 50%;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.2);
+            cursor: pointer;
+            font-size: 30px;
+            z-index: 1000;
+            transition: transform 0.3s ease;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        #chat-toggle-btn:hover { transform: scale(1.1); }
+
+        /* ==========================================
+           3. チャット画面本体（初期状態は非表示）
+           ========================================== */
+        #chat-container {
+            display: none; /* 初期状態では隠しておく */
+            position: fixed;
+            bottom: 110px; /* ボタンの少し上に配置 */
+            right: 30px;
+            width: 100%;
+            max-width: 380px;
+            background: white;
+            border-radius: 15px;
+            box-shadow: 0 5px 25px rgba(0,0,0,0.2);
+            overflow: hidden;
+            flex-direction: column;
+            z-index: 1000;
+            animation: popUp 0.3s ease-out forwards;
+        }
+
+        /* ふわっと浮き上がるアニメーション */
+        @keyframes popUp {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        /* ==========================================
+           4. 既存のチャットUIデザイン（少し洗練させました）
+           ========================================== */
+        #chat-header { background: #4CAF50; color: white; padding: 15px; text-align: center; font-weight: bold; position: relative; }
+        #close-chat-btn { position: absolute; right: 15px; top: 13px; background: none; border: none; color: white; font-size: 20px; cursor: pointer; }
+        #chat-box { height: 450px; overflow-y: auto; padding: 15px; display: flex; flex-direction: column; gap: 10px; background: #e5ddd5; padding-bottom: 40px;}
+        .message { padding: 10px 15px; border-radius: 15px; max-width: 80%; line-height: 1.4; font-size: 14px; }
+        .user-msg { background: #dcf8c6; align-self: flex-end; border-bottom-right-radius: 0; }
+        .ai-msg { background: white; align-self: flex-start; border-bottom-left-radius: 0; white-space: pre-wrap; }
+        #input-area { display: flex; padding: 10px; background: #f0f0f0; border-top: 1px solid #ccc; z-index: 10; }
+        #user-input { flex: 1; padding: 10px; border: 1px solid #ccc; border-radius: 20px; outline: none; }
+        #send-btn { background: #4CAF50; color: white; border: none; padding: 10px 15px; margin-left: 10px; border-radius: 20px; cursor: pointer; font-weight: bold; }
+        .button-area { display: flex; flex-wrap: wrap; gap: 8px; align-self: flex-start; margin-top: 5px; margin-bottom: 10px; }
+        .action-btn { padding: 8px 15px; border: none; border-radius: 20px; cursor: pointer; font-weight: bold; font-size: 13px; }
+        .btn-book { background-color: #4CAF50; color: white; }
+        .btn-cancel { background-color: #f44336; color: white; }
+        .btn-link { background-color: #2196F3; color: white; }
+        .btn-no { background-color: #9e9e9e; color: white; }
+        #typing-indicator { display: none; position: absolute; bottom: 65px; left: 15px; background: rgba(255,255,255,0.9); padding: 5px 12px; border-radius: 15px; font-size: 12px; color: #555; box-shadow: 0 2px 5px rgba(0,0,0,0.1); }
+    </style>
+</head>
+<body>
+
+<div class="lp-content">
+    <h1>最高のおもてなしを提供するレストラン</h1>
+    <p>こだわりの食材と空間で、特別な時間をお過ごしください。</p>
+    <p>画面右下のアイコンから、24時間いつでもご予約・空き状況の確認が可能です。</p>
+    
+    <div class="dummy-box">
+        <h2>↓ スクロールしても追従します ↓</h2>
+        <p style="color: #999; margin-top: 20px;">(ここにメニューや写真などのコンテンツが入ります)</p>
+    </div>
+</div>
+
+<button id="chat-toggle-btn" onclick="toggleChat()">💬</button>
+
+<div id="chat-container">
+    <div id="chat-header">
+        🤖 ご予約・お問い合わせ
+        <button id="close-chat-btn" onclick="toggleChat()">✖</button>
+    </div>
+    <div id="chat-box">
+        <div class="message ai-msg">いらっしゃいませ！ご予約、またはキャンセルの手続きを承ります。空き状況の確認もお気軽にどうぞ。</div>
+    </div>
+    
+    <div id="typing-indicator">AIが入力中...</div>
+
+    <div id="input-area">
+        <input type="text" id="user-input" placeholder="メッセージを入力..." onkeypress="handleKeyPress(event)">
+        <button id="send-btn" onclick="sendMessage()">送信</button>
+    </div>
+</div>
+
+<script>
+    // ==========================================
+    // ★新規★ チャット画面の開閉を制御する関数
+    // ==========================================
+    function toggleChat() {
+        const chatContainer = document.getElementById("chat-container");
+        const toggleBtn = document.getElementById("chat-toggle-btn");
+
+        // 隠れていれば表示し、表示されていれば隠す
+        if (chatContainer.style.display === "none" || chatContainer.style.display === "") {
+            chatContainer.style.display = "flex";
+            toggleBtn.style.display = "none"; // 開いている時は丸ボタンを消す
+            document.getElementById("user-input").focus(); // 開いた瞬間にすぐ入力できるようにする
+        } else {
+            chatContainer.style.display = "none";
+            toggleBtn.style.display = "flex"; // 閉じたら丸ボタンを復活させる
+        }
+    }
+
+    // ==========================================
+    // 以降は既存の完璧なチャット機能（変更なし）
+    // ==========================================
+    async function sendMessage() {
+        const inputField = document.getElementById("user-input");
+        const message = inputField.value.trim();
+        if (!message) return;
+
+        addMessage(message, "user-msg");
+        inputField.value = "";
+        removeButtons();
+        
+        document.getElementById("typing-indicator").style.display = "block";
+        document.getElementById("chat-box").scrollTop = document.getElementById("chat-box").scrollHeight;
+
+        try {
+            const response = await fetch("https://ai-yoyaku-bot.onrender.com/api/chat", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ message: message })
+            });
+
+            const data = await response.json();
+            document.getElementById("typing-indicator").style.display = "none";
+
+            if (data.status === "success") {
+                addMessage(data.reply, "ai-msg");
+                
+                if (data.show_buttons === "booking") {
+                    addButtons("booking");
+                } else if (data.show_buttons === "cancel") {
+                    addButtons("cancel");
+                } else if (data.show_buttons === "calendar_option") {
+                    addButtons("calendar_option");
+                }
+            } else {
+                addMessage("エラーが発生しました。", "ai-msg");
+            }
+        } catch (error) {
+            document.getElementById("typing-indicator").style.display = "none";
+            addMessage("通信エラーが発生しました。", "ai-msg");
+        }
+    }
+
+    function addMessage(text, className) {
+        const chatBox = document.getElementById("chat-box");
+        const msgDiv = document.createElement("div");
+        msgDiv.className = `message ${className}`;
+        msgDiv.textContent = text;
+        chatBox.appendChild(msgDiv);
+        chatBox.scrollTop = chatBox.scrollHeight;
+    }
+
+    function addButtons(type) {
+        const chatBox = document.getElementById("chat-box");
+        const btnDiv = document.createElement("div");
+        btnDiv.className = "button-area";
+        
+        if (type === "booking") {
+            btnDiv.innerHTML = `
+                <button class="action-btn btn-book" onclick="sendButtonMessage('お願いします')">予約を確定する</button>
+                <button class="action-btn btn-no" onclick="sendButtonMessage('少し修正したいです')">修正する</button>
+            `;
+        } else if (type === "cancel") {
+            btnDiv.innerHTML = `
+                <button class="action-btn btn-cancel" onclick="sendButtonMessage('はい、キャンセルします')">キャンセルを実行</button>
+                <button class="action-btn btn-no" onclick="sendButtonMessage('やめておきます')">やめる</button>
+            `;
+        } else if (type === "calendar_option") {
+            btnDiv.innerHTML = `
+                <button class="action-btn btn-link" onclick="openCalendar()">カレンダーを確認する</button>
+                <button class="action-btn btn-book" onclick="sendButtonMessage('このまま会話を続ける')">このまま会話を続ける</button>
+            `;
+        }
+        chatBox.appendChild(btnDiv);
+        chatBox.scrollTop = chatBox.scrollHeight;
+    }
+
+    function sendButtonMessage(text) {
+        document.getElementById("user-input").value = text;
+        sendMessage();
+    }
+
+    function openCalendar() {
+        window.open('https://calendar.google.com/calendar/u/0/r', '_blank');
+        sendButtonMessage("カレンダーを確認しました。");
+    }
+
+    function removeButtons() {
+        document.querySelectorAll(".button-area").forEach(btn => btn.remove());
+    }
+
+    function handleKeyPress(event) {
+        if (event.key === "Enter") sendMessage();
+    }
+</script>
+</body>
+</html>
